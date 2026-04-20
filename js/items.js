@@ -70,7 +70,7 @@ function openModal(itemId = null) {
         modalTitle.textContent = 'Edit Item';
         itemIdInput.value = item.id;
         itemNameInput.value = item.name;
-        lastSeenInput.value = item.lastSeen;
+        lastSeenInput.value = getTodayDateString();
         targetWeeksInput.value = item.target;
         document.getElementById('delete-btn').style.display = 'block';
     } else {
