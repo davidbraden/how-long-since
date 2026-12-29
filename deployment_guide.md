@@ -1,4 +1,24 @@
-# How long since Deployment Guide (GCP)
+# How Long Since deployments
+
+## Cloudflare Workers
+
+The Worker serves the static app directly. The root `wrangler.toml` configures
+the Worker and `.assetsignore` limits which files are published. No build
+command is needed.
+
+- Run `npx wrangler@4 dev` to preview locally.
+- In Cloudflare, go to **Workers & Pages → Create application → GitHub** and
+  select `davidbraden/how-long-since`. If the Worker already exists, connect
+  the repository from the Worker's **Settings → Builds** instead.
+- Use `how-long-since` as the Worker name, `master` as the production branch,
+  and the repository root as the build directory. Leave the build command
+  empty, set the deploy command to `npx wrangler@4 deploy`, and disable preview
+  builds. Save and deploy, then open the production URL shown by Cloudflare.
+
+This first deployment serves a public page. Activity data is still stored in
+each browser, and the Cloudflare URL has its own browser storage.
+
+## Existing Google Cloud deployment
 
 Here is a complete, step-by-step guide with all the `gcloud` commands you will need to deploy this application to Google Cloud Storage and set up a CI/CD pipeline with Cloud Build.
 
