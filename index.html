@@ -12,12 +12,12 @@
         <header id="app-bar">
             <div class="app-bar-heading">
                 <h1>How Long Since</h1>
-                <button type="button" id="export-data-btn">Export data</button>
+                <button type="button" id="export-data-btn" disabled>Export data</button>
             </div>
             <div id="tabs"></div>
         </header>
-        <main id="item-list"></main>
-        <button id="add-item-btn" class="fab">+</button>
+        <main id="item-list" aria-live="polite"></main>
+        <button id="add-item-btn" class="fab" style="display: none;">+</button>
     </div>
 
     <div id="edit-modal" class="modal-overlay" style="display: none;">

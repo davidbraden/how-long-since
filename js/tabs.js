@@ -70,27 +70,30 @@ function setupTabEventListeners() {
         }
     });
 
-    tabsContainer.addEventListener('click', e => {
-        if (e.target.matches('#add-tab-btn')) {
-            const newCategory = addCategory('New Category');
-            renderCallback();
-            const newTabSpan = tabsContainer.querySelector(`.tab-name[data-category-id="${newCategory.id}"]`);
-            if (newTabSpan) {
-                activateTabEdit(newTabSpan);
-            }
-        } else if (e.target.matches('.delete-tab-btn')) {
-            const categoryId = e.target.dataset.categoryId;
-            if (confirm('Are you sure you want to delete this category and all its items?')) {
-                deleteCategory(categoryId);
+    tabsContainer.addEventListener('click', async e => {
+        if (isEditing) return;
+        const button = e.target;
+        const tab = button.closest('.tab');
+        try {
+            if (button.matches('#add-tab-btn')) {
+                button.disabled = true;
+                const categoryId = await addCategory('New Category');
+                renderCallback();
+                const newTabSpan = tabsContainer.querySelector(`.tab-name[data-category-id="${categoryId}"]`);
+                if (newTabSpan) activateTabEdit(newTabSpan);
+            } else if (button.matches('.delete-tab-btn')) {
+                if (!confirm('Are you sure you want to delete this category and all its items?')) return;
+                button.disabled = true;
+                await deleteCategory(button.dataset.categoryId);
+                renderCallback();
+            } else if (tab && !tab.classList.contains('active')) {
+                await setActiveCategory(tab.dataset.categoryId);
                 renderCallback();
             }
-        } else {
-            const tab = e.target.closest('.tab');
-            // Only set active category on click if we are not in the process of editing
-            if (tab && !isEditing) {
-                setActiveCategory(tab.dataset.categoryId);
-                renderCallback();
-            }
+        } catch (error) {
+            alert(`Could not save the category change. ${error.message}`);
+        } finally {
+            if (button instanceof HTMLButtonElement) button.disabled = false;
         }
     });
 }
@@ -108,22 +111,24 @@ function activateTabEdit(tabNameSpan) {
     input.focus();
     input.select();
 
-    const save = () => {
+    input.addEventListener('blur', async () => {
         const newName = input.value.trim();
         if (newName && newName !== originalName) {
-            updateCategory(categoryId, newName);
+            try {
+                await updateCategory(categoryId, newName);
+                tabNameSpan.textContent = newName;
+            } catch (error) {
+                alert(`Could not rename the category. ${error.message}`);
+            }
         }
-        // Re-render to restore the span
-        renderCallback();
-    };
-
-    input.addEventListener('blur', save);
+        input.replaceWith(tabNameSpan);
+    }, { once: true });
     input.addEventListener('keydown', e => {
         if (e.key === 'Enter') {
-            save();
+            input.blur();
         } else if (e.key === 'Escape') {
-            // Re-render to cancel
-            renderCallback();
+            input.value = originalName;
+            input.blur();
         }
     });
 }

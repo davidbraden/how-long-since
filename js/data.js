@@ -1,101 +1,67 @@
-// --- STATE MANAGEMENT ---
-const AppState = {
-    categories: [],
-    activeCategoryId: null
-};
+let appState = { categories: [], activeCategoryId: null };
+let pendingChange = Promise.resolve();
 
-// --- DATA ACCESS FUNCTIONS ---
-
-export function loadState() {
-    const storedState = localStorage.getItem('howLongSinceState');
-    if (storedState) {
-        Object.assign(AppState, JSON.parse(storedState));
-        // If there are categories but none is active, activate the first one.
-        if (AppState.categories.length > 0 && !AppState.activeCategoryId) {
-            AppState.activeCategoryId = AppState.categories[0].id;
-        }
+async function requestState(change) {
+    const options = { redirect: 'error' };
+    if (change) {
+        options.method = 'POST';
+        options.headers = { 'Content-Type': 'application/json' };
+        options.body = JSON.stringify(change);
     }
+    const response = await fetch('/api/state', options);
+    if (response.status === 401) throw new Error('Reload the page to sign in again.');
+    if (response.status === 404) throw new Error('This entry no longer exists. Reload to see your latest data.');
+    if (!response.ok) throw new Error('Cloud storage is unavailable or rejected the request.');
+    appState = await response.json();
 }
 
-export function saveState() {
-    localStorage.setItem('howLongSinceState', JSON.stringify(AppState));
+export function loadState() {
+    return requestState();
+}
+
+function saveChange(change) {
+    const saved = pendingChange.then(() => requestState(change));
+    pendingChange = saved.catch(() => {});
+    return saved;
 }
 
 export function getState() {
-    return AppState;
-}
-
-export function setActiveCategory(categoryId) {
-    AppState.activeCategoryId = categoryId;
-    saveState();
+    return appState;
 }
 
 export function getActiveCategory() {
-    return AppState.categories.find(c => c.id === AppState.activeCategoryId);
+    return appState.categories.find(category => category.id === appState.activeCategoryId);
 }
 
-export function addItem(itemData) {
-    const activeCategory = getActiveCategory();
-    if (activeCategory) {
-        activeCategory.items.push({ id: `item-${Date.now()}`, ...itemData });
-        saveState();
-    }
+export function setActiveCategory(categoryId) {
+    return saveChange({ action: 'setActiveCategory', categoryId });
 }
 
-export function updateItem(itemId, itemData) {
-    const activeCategory = getActiveCategory();
-    if (activeCategory) {
-        const itemIndex = activeCategory.items.findIndex(i => i.id === itemId);
-        if (itemIndex > -1) {
-            activeCategory.items[itemIndex] = { ...activeCategory.items[itemIndex], ...itemData };
-            saveState();
-        }
-    }
+export function addItem(categoryId, itemId, item) {
+    return saveChange({ action: 'addItem', categoryId, itemId, item });
 }
 
-export function deleteItem(itemId) {
-    const activeCategory = getActiveCategory();
-    if (activeCategory) {
-        activeCategory.items = activeCategory.items.filter(i => i.id !== itemId);
-        saveState();
-    }
+export function updateItem(categoryId, itemId, item) {
+    return saveChange({ action: 'updateItem', categoryId, itemId, item });
 }
 
-export function addCategory(name) {
-    const newCategory = {
-        id: `cat-${Date.now()}`,
-        name: name,
-        items: []
-    };
-    AppState.categories.push(newCategory);
-    // If it's the first category, make it active
-    if (AppState.categories.length === 1) {
-        AppState.activeCategoryId = newCategory.id;
-    }
-    saveState();
-    return newCategory;
+export function deleteItem(categoryId, itemId) {
+    return saveChange({ action: 'deleteItem', categoryId, itemId });
 }
 
-export function updateCategory(id, newName) {
-    const category = AppState.categories.find(c => c.id === id);
-    if (category) {
-        category.name = newName;
-        saveState();
-    }
+export async function addCategory(name) {
+    const categoryId = `cat-${crypto.randomUUID()}`;
+    await saveChange({ action: 'addCategory', categoryId, name });
+    return categoryId;
 }
 
-export function deleteCategory(id) {
-    AppState.categories = AppState.categories.filter(c => c.id !== id);
-    // If the deleted category was the active one, switch to the first available, or null
-    if (AppState.activeCategoryId === id) {
-        AppState.activeCategoryId = AppState.categories.length > 0 ? AppState.categories[0].id : null;
-    }
-    saveState();
+export function updateCategory(categoryId, name) {
+    return saveChange({ action: 'updateCategory', categoryId, name });
 }
 
-
-
-// --- UTILITY FUNCTIONS ---
+export function deleteCategory(categoryId) {
+    return saveChange({ action: 'deleteCategory', categoryId });
+}
 
 export function getTodayDateString() {
     const today = new Date();

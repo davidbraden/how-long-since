@@ -15,16 +15,25 @@ function exportData() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     function render() {
         renderTabs();
         renderItemsAndButton();
     }
 
-    // --- INITIALIZATION ---
-    loadState();
+    const itemList = document.getElementById('item-list');
+    itemList.textContent = 'Loading your data…';
+    try {
+        await loadState();
+    } catch {
+        itemList.textContent = 'Could not load your data. Reload the page to try again or sign in again.';
+        return;
+    }
+
     initTabs(render);
     initItems(render);
-    document.getElementById('export-data-btn').addEventListener('click', exportData);
+    const exportButton = document.getElementById('export-data-btn');
+    exportButton.disabled = false;
+    exportButton.addEventListener('click', exportData);
     render();
 });

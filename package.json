@@ -1,0 +1,7 @@
+{
+  "name": "how-long-since",
+  "private": true,
+  "dependencies": {
+    "jose": "^6.3.1"
+  }
+}

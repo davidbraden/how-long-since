@@ -10,6 +10,9 @@ import {
 import { cloneTemplate } from './utils.js';
 
 let renderCallback = () => {};
+let savingItem = false;
+let draftItemId;
+let itemCategoryId;
 
 // --- DOM ELEMENTS ---
 const itemListContainer = document.getElementById('item-list');
@@ -64,6 +67,8 @@ function openModal(itemId = null) {
     }
 
     form.reset();
+    draftItemId = `item-${crypto.randomUUID()}`;
+    itemCategoryId = activeCategory.id;
     const item = itemId ? activeCategory.items.find(i => i.id === itemId) : null;
 
     if (item) {
@@ -83,7 +88,7 @@ function openModal(itemId = null) {
 }
 
 function closeModal() {
-    modal.style.display = 'none';
+    if (!savingItem) modal.style.display = 'none';
 }
 
 function setupItemEventListeners() {
@@ -102,23 +107,31 @@ function setupItemEventListeners() {
         }
     });
 
+    async function saveItem(change) {
+        if (savingItem) return;
+        savingItem = true;
+        modal.setAttribute('aria-busy', 'true');
+        try {
+            await change();
+            renderCallback();
+            modal.style.display = 'none';
+        } catch (error) {
+            alert(`Could not save the item change. ${error.message}`);
+        } finally {
+            savingItem = false;
+            modal.removeAttribute('aria-busy');
+        }
+    }
+
     form.addEventListener('submit', e => {
         e.preventDefault();
         const id = itemIdInput.value;
         const itemData = {
             name: itemNameInput.value,
             lastSeen: lastSeenInput.value,
-            target: parseInt(targetWeeksInput.value, 10)
+            target: Number(targetWeeksInput.value)
         };
-
-        if (id) {
-            updateItem(id, itemData);
-        } else {
-            addItem(itemData);
-        }
-        
-        renderCallback();
-        closeModal();
+        saveItem(() => id ? updateItem(itemCategoryId, id, itemData) : addItem(itemCategoryId, draftItemId, itemData));
     });
 
     document.getElementById('update-now-btn').addEventListener('click', () => {
@@ -127,11 +140,8 @@ function setupItemEventListeners() {
     });
 
     document.getElementById('delete-btn').addEventListener('click', () => {
-        if (!confirm('Are you sure you want to delete this item?')) return;
-        
-        deleteItem(itemIdInput.value);
-        renderCallback();
-        closeModal();
+        if (savingItem || !confirm('Are you sure you want to delete this item?')) return;
+        saveItem(() => deleteItem(itemCategoryId, itemIdInput.value));
     });
 }
 

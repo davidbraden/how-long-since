@@ -2,9 +2,10 @@
 
 ## Cloudflare Workers
 
-The Worker serves the static app directly. The root `wrangler.toml` configures
-the Worker and `.assetsignore` limits which files are published. No build
-command is needed.
+The Worker serves the static app and its data API. The root `wrangler.toml`
+configures the Worker and the SQLite-backed Durable Object. `.assetsignore`
+limits which files are published. Install dependencies with `npm ci` when
+deploying from a local checkout.
 
 - Run `npx wrangler@4 dev` to preview locally.
 - In Cloudflare, go to **Workers & Pages → Create application → GitHub** and
@@ -15,8 +16,16 @@ command is needed.
   empty, set the deploy command to `npx wrangler@4 deploy`, and disable preview
   builds. Save and deploy, then open the production URL shown by Cloudflare.
 
-This first deployment serves a public page. Activity data is still stored in
-each browser, and the Cloudflare URL has its own browser storage.
+Before deploying the data API, set `ACCESS_AUDIENCE` under the Worker's
+**Settings → Variables and Secrets** to the Application Audience (AUD) tag
+from the Access application protecting the production Worker URL. Wrangler
+preserves this dashboard variable during deployment. `wrangler.toml` sets
+`ACCESS_ISSUER` to the Zero Trust team URL.
+
+The data API verifies Cloudflare Access tokens and stores data by the email in
+the verified token. A plain local preview can serve the frontend, but its data
+API requires a valid Access token and the runtime variables above. The cloud
+store starts empty and existing browser data stays in the original browser.
 
 ## Existing Google Cloud deployment
 
