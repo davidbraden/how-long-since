@@ -43,10 +43,33 @@ body {
     box-shadow: 0 2px 4px var(--shadow-color);
 }
 
+.app-bar-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 10px;
+}
+
 #app-bar h1 {
     font-size: 1.5rem;
     margin: 0;
-    margin-bottom: 10px;
+}
+
+#export-data-btn {
+    padding: 8px 12px;
+    border: 1px solid var(--primary-light-color);
+    border-radius: 4px;
+    background: var(--primary-dark-color);
+    color: var(--text-on-primary);
+    font: inherit;
+    cursor: pointer;
+}
+
+#export-data-btn:hover {
+    background: var(--primary-light-color);
+    color: var(--primary-dark-color);
 }
 
 #tabs {
