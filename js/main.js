@@ -1,4 +1,4 @@
-import { getState, getTodayDateString, loadState } from './data.js';
+import { getState, getTodayDateString, importState, loadState } from './data.js';
 import { initTabs, renderTabs } from './tabs.js';
 import { initItems, renderItemsAndButton } from './items.js';
 
@@ -33,7 +33,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     initTabs(render);
     initItems(render);
     const exportButton = document.getElementById('export-data-btn');
-    exportButton.disabled = false;
-    exportButton.addEventListener('click', exportData);
+    const importButton = document.getElementById('import-data-btn');
+    const fileInput = document.getElementById('import-data-file');
+    const dataStatus = document.getElementById('data-status');
+
+    function setDataActionsBusy(busy) {
+        importButton.disabled = busy;
+        exportButton.disabled = busy;
+    }
+
+    importButton.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0];
+        fileInput.value = '';
+        if (!file) return;
+
+        setDataActionsBusy(true);
+        dataStatus.textContent = 'Importing your data…';
+        try {
+            const backup = JSON.parse(await file.text());
+            await importState(backup);
+            render();
+            dataStatus.textContent = 'Data imported.';
+        } catch (error) {
+            dataStatus.textContent = error instanceof SyntaxError
+                ? 'This file does not contain valid JSON.' : `Could not import data. ${error.message}`;
+        } finally {
+            setDataActionsBusy(false);
+        }
+    });
+
+    exportButton.addEventListener('click', async () => {
+        setDataActionsBusy(true);
+        dataStatus.textContent = 'Preparing your export…';
+        try {
+            await loadState();
+            exportData();
+            render();
+            dataStatus.textContent = 'Data exported.';
+        } catch (error) {
+            dataStatus.textContent = `Could not export data. ${error.message}`;
+        } finally {
+            setDataActionsBusy(false);
+        }
+    });
+    setDataActionsBusy(false);
     render();
 });

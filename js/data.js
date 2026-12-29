@@ -1,5 +1,5 @@
 let appState = { categories: [], activeCategoryId: null };
-let pendingChange = Promise.resolve();
+let pendingRequest = Promise.resolve();
 
 async function requestState(change) {
     const options = { redirect: 'error' };
@@ -11,18 +11,28 @@ async function requestState(change) {
     const response = await fetch('/api/state', options);
     if (response.status === 401) throw new Error('Reload the page to sign in again.');
     if (response.status === 404) throw new Error('This entry no longer exists. Reload to see your latest data.');
+    if (change?.action === 'import' && response.status === 409) {
+        throw new Error('Import requires an empty account. Your existing data was kept.');
+    }
+    if (change?.action === 'import' && response.status === 400) {
+        throw new Error('This file is not a valid How Long Since backup.');
+    }
     if (!response.ok) throw new Error('Cloud storage is unavailable or rejected the request.');
     appState = await response.json();
 }
 
-export function loadState() {
-    return requestState();
+function queueRequest(change) {
+    const request = pendingRequest.then(() => requestState(change));
+    pendingRequest = request.catch(() => {});
+    return request;
 }
 
-function saveChange(change) {
-    const saved = pendingChange.then(() => requestState(change));
-    pendingChange = saved.catch(() => {});
-    return saved;
+export function loadState() {
+    return queueRequest();
+}
+
+export function importState(state) {
+    return queueRequest({ action: 'import', state });
 }
 
 export function getState() {
@@ -34,33 +44,33 @@ export function getActiveCategory() {
 }
 
 export function setActiveCategory(categoryId) {
-    return saveChange({ action: 'setActiveCategory', categoryId });
+    return queueRequest({ action: 'setActiveCategory', categoryId });
 }
 
 export function addItem(categoryId, itemId, item) {
-    return saveChange({ action: 'addItem', categoryId, itemId, item });
+    return queueRequest({ action: 'addItem', categoryId, itemId, item });
 }
 
 export function updateItem(categoryId, itemId, item) {
-    return saveChange({ action: 'updateItem', categoryId, itemId, item });
+    return queueRequest({ action: 'updateItem', categoryId, itemId, item });
 }
 
 export function deleteItem(categoryId, itemId) {
-    return saveChange({ action: 'deleteItem', categoryId, itemId });
+    return queueRequest({ action: 'deleteItem', categoryId, itemId });
 }
 
 export async function addCategory(name) {
     const categoryId = `cat-${crypto.randomUUID()}`;
-    await saveChange({ action: 'addCategory', categoryId, name });
+    await queueRequest({ action: 'addCategory', categoryId, name });
     return categoryId;
 }
 
 export function updateCategory(categoryId, name) {
-    return saveChange({ action: 'updateCategory', categoryId, name });
+    return queueRequest({ action: 'updateCategory', categoryId, name });
 }
 
 export function deleteCategory(categoryId) {
-    return saveChange({ action: 'deleteCategory', categoryId });
+    return queueRequest({ action: 'deleteCategory', categoryId });
 }
 
 export function getTodayDateString() {

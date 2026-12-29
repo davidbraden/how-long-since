@@ -11,8 +11,8 @@ function validName(name) {
     return typeof name === 'string' && name.trim().length > 0 && name.length <= 500;
 }
 
-function validItem(item) {
-    if (!item || !validName(item.name) || !Number.isSafeInteger(item.target) || item.target < 1) {
+function validItem(item, checkName = validName) {
+    if (!item || !checkName(item.name) || !Number.isSafeInteger(item.target) || item.target < 1) {
         return false;
     }
     const { lastSeen } = item;
@@ -21,10 +21,44 @@ function validItem(item) {
     return Number.isFinite(date.getTime()) && date.toISOString().split('T')[0] === lastSeen;
 }
 
+function validId(id) {
+    return typeof id === 'string' && id.length > 0 && id.length <= 100;
+}
+
+function itemFields({ name, target, lastSeen }) {
+    return { name, target, lastSeen };
+}
+
+function readBackup(backup) {
+    if (!Array.isArray(backup?.categories)) return null;
+
+    const categories = [];
+    const categoryIds = new Set();
+    const backupName = name => typeof name === 'string' && name.length > 0;
+    for (const category of backup.categories) {
+        if (!validId(category?.id) || categoryIds.has(category.id) ||
+            !backupName(category.name) || !Array.isArray(category.items)) return null;
+
+        const items = [];
+        const itemIds = new Set();
+        for (const item of category.items) {
+            if (!validId(item?.id) || itemIds.has(item.id) || !validItem(item, backupName)) return null;
+            items.push({ id: item.id, ...itemFields(item) });
+            itemIds.add(item.id);
+        }
+        categories.push({ id: category.id, name: category.name, items });
+        categoryIds.add(category.id);
+    }
+
+    const activeCategoryId = categoryIds.has(backup.activeCategoryId)
+        ? backup.activeCategoryId : categories[0]?.id ?? null;
+    return { categories, activeCategoryId };
+}
+
 function applyChange(state, change) {
     if (!change || typeof change !== 'object') return 400;
     const { action, categoryId, itemId, item, name } = change;
-    if (typeof categoryId !== 'string' || !categoryId || categoryId.length > 100) return 400;
+    if (!validId(categoryId)) return 400;
 
     const category = state.categories.find(entry => entry.id === categoryId);
     if (action === 'addCategory') {
@@ -52,7 +86,7 @@ function applyChange(state, change) {
             return 200;
     }
 
-    if (typeof itemId !== 'string' || !itemId || itemId.length > 100) return 400;
+    if (!validId(itemId)) return 400;
     const existing = category.items.find(entry => entry.id === itemId);
     switch (action) {
         case 'addItem':
@@ -60,7 +94,7 @@ function applyChange(state, change) {
             if (!validItem(item)) return 400;
             if (action === 'updateItem' && !existing) return 404;
             if (action === 'addItem' && existing) return 200;
-            const fields = { name: item.name, target: item.target, lastSeen: item.lastSeen };
+            const fields = itemFields(item);
             if (existing) Object.assign(existing, fields);
             else category.items.push({ id: itemId, ...fields });
             return 200;
@@ -82,6 +116,13 @@ export class UserData extends DurableObject {
         const change = await request.json().catch(() => null);
         return this.ctx.storage.transactionSync(() => {
             const state = storage.get('state') ?? { categories: [], activeCategoryId: null };
+            if (change?.action === 'import') {
+                if (state.categories.length > 0) return json({ error: 'Import requires an empty account.' }, 409);
+                const imported = readBackup(change.state);
+                if (!imported) return json({ error: 'Invalid How Long Since backup.' }, 400);
+                storage.put('state', imported);
+                return json(imported);
+            }
             const status = applyChange(state, change);
             if (status !== 200) return json({ error: 'The requested change could not be applied.' }, status);
             storage.put('state', state);
