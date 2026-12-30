@@ -12,15 +12,18 @@
         <header id="app-bar">
             <div class="app-bar-heading">
                 <h1>How Long Since</h1>
-                <div class="data-actions">
-                    <button type="button" id="import-data-btn" disabled>Import data</button>
-                    <button type="button" id="export-data-btn" disabled>Export data</button>
-                    <input type="file" id="import-data-file" accept=".json,application/json" hidden>
-                </div>
+                <details id="data-menu" class="data-menu">
+                    <summary aria-label="Data actions"><span aria-hidden="true">☰</span></summary>
+                    <div class="data-actions">
+                        <button type="button" id="import-data-btn" disabled>Import data</button>
+                        <button type="button" id="export-data-btn" disabled>Export data</button>
+                    </div>
+                </details>
+                <input type="file" id="import-data-file" accept=".json,application/json" hidden>
             </div>
-            <div id="data-status" role="status"></div>
             <div id="tabs"></div>
         </header>
+        <div id="data-status" role="status"></div>
         <main id="item-list" aria-live="polite"></main>
         <button id="add-item-btn" class="fab" style="display: none;">+</button>
     </div>

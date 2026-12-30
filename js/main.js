@@ -36,13 +36,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     const importButton = document.getElementById('import-data-btn');
     const fileInput = document.getElementById('import-data-file');
     const dataStatus = document.getElementById('data-status');
+    const dataMenu = document.getElementById('data-menu');
+    const menuToggle = dataMenu.querySelector('summary');
+
+    function closeDataMenu() {
+        dataMenu.open = false;
+        menuToggle.focus();
+    }
+
+    dataMenu.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && dataMenu.open) {
+            event.preventDefault();
+            closeDataMenu();
+        }
+    });
+
+    document.addEventListener('click', event => {
+        if (dataMenu.open && !dataMenu.contains(event.target)) dataMenu.open = false;
+    });
 
     function setDataActionsBusy(busy) {
         importButton.disabled = busy;
         exportButton.disabled = busy;
     }
 
-    importButton.addEventListener('click', () => fileInput.click());
+    importButton.addEventListener('click', () => {
+        closeDataMenu();
+        fileInput.click();
+    });
     fileInput.addEventListener('change', async () => {
         const file = fileInput.files[0];
         fileInput.value = '';
@@ -64,6 +85,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     exportButton.addEventListener('click', async () => {
+        closeDataMenu();
         setDataActionsBusy(true);
         dataStatus.textContent = 'Preparing your export…';
         try {
